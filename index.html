@@ -653,7 +653,7 @@ function handleAction() {
     } else if (currentState === STATE.SWINGING) {
         launchGnome();
     } else if (currentState === STATE.FLYING && gnome.slamCooldown <= 0) {
-        gnome.slamCooldown = 3000;
+        gnome.slamCooldown = 1000;
         gnome.vy += 15;
         gnome.vx += 3.5;
         gnome.vRot += 0.25;
