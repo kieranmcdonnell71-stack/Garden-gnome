@@ -126,7 +126,7 @@
         <div class="flex gap-2 pointer-events-auto">
             <div id="hud-slam-badge" class="doodle-panel px-3 py-2 hidden sm:flex items-center gap-1.5 bg-sky-100 border-sky-700 transition-opacity">
                 <span class="text-lg">⚡</span>
-                <span class="text-xs font-bold text-sky-950 uppercase">Slam Ready</span>
+                <span id="hud-slam-text" class="text-xs font-bold text-sky-950 uppercase">Slam Ready</span>
             </div>
             <div class="doodle-panel px-3 sm:px-4 py-2 hidden sm:flex items-center gap-2">
                 <span class="text-2xl">🏆</span>
@@ -442,7 +442,7 @@ let gnome = {
     vRot: 0,
     radius: 22,
     trail: [],
-    diveUsed: false
+    slamCooldown: 0
 };
 
 let camera = {
@@ -533,11 +533,20 @@ function updateHUD() {
     document.getElementById('hud-goal').textContent = flowerGoal + ' 🌸';
 
     const slamBadge = document.getElementById('hud-slam-badge');
-    if (slamBadge) {
-        if (currentState === STATE.FLYING && !gnome.diveUsed) {
-            slamBadge.style.opacity = '1';
+    const slamText = document.getElementById('hud-slam-text');
+    if (slamBadge && slamText) {
+        if (currentState === STATE.FLYING) {
+            if (gnome.slamCooldown <= 0) {
+                slamBadge.style.opacity = '1';
+                slamText.textContent = 'Slam Ready';
+            } else {
+                slamBadge.style.opacity = '0.65';
+                const secsLeft = (gnome.slamCooldown / 1000).toFixed(1);
+                slamText.textContent = `Slam (${secsLeft}s)`;
+            }
         } else {
             slamBadge.style.opacity = '0.35';
+            slamText.textContent = 'Slam Ready';
         }
     }
 }
@@ -562,7 +571,7 @@ function resetRound() {
     gnome.rotation = 0;
     gnome.vRot = 0;
     gnome.trail = [];
-    gnome.diveUsed = false;
+    gnome.slamCooldown = 0;
 
     camera.x = 0;
     camera.y = 0;
@@ -643,8 +652,8 @@ function handleAction() {
         updateHint('🎯', 'Tap Again to Release!');
     } else if (currentState === STATE.SWINGING) {
         launchGnome();
-    } else if (currentState === STATE.FLYING && !gnome.diveUsed) {
-        gnome.diveUsed = true;
+    } else if (currentState === STATE.FLYING && gnome.slamCooldown <= 0) {
+        gnome.slamCooldown = 3000;
         gnome.vy += 15;
         gnome.vx += 3.5;
         gnome.vRot += 0.25;
@@ -652,6 +661,7 @@ function handleAction() {
         spawnParticles(gnome.x, gnome.y, '#FFFFFF', 12);
         addFloatingText(gnome.x, gnome.y - 25, 'SLAM!', '#FFE066');
         document.getElementById('action-hint').style.opacity = '0';
+        updateHUD();
     }
 }
 
@@ -703,6 +713,13 @@ function update() {
         }
         updateGnomeOnCatapult();
     } else if (currentState === STATE.FLYING) {
+        if (gnome.slamCooldown > 0) {
+            gnome.slamCooldown = Math.max(0, gnome.slamCooldown - 16.67);
+            if (gnome.slamCooldown === 0) {
+                updateHint('⚡', 'Slam Recharged! Tap to Slam!');
+            }
+        }
+
         const gravity = 0.48 * selectedGnome.weight;
         gnome.vy += gravity;
         gnome.vx *= selectedGnome.drag;
@@ -726,7 +743,6 @@ function update() {
                 gnome.vy = -impactSpeed * selectedGnome.bounciness;
                 gnome.vx *= 0.88;
                 gnome.vRot = gnome.vx * 0.03;
-                gnome.diveUsed = false;
                 sfx.playBounce('ground');
                 spawnParticles(gnome.x, groundY, '#7EC850', 10);
                 plantFlower(gnome.x, impactSpeed > 14);
@@ -736,7 +752,6 @@ function update() {
                 const friction = selectedGnome.rollBonus || 0.965;
                 gnome.vx *= friction;
                 gnome.vRot = gnome.vx / gnome.radius;
-                gnome.diveUsed = false;
 
                 if (Math.abs(gnome.x - lastFlowerX) > 48 && Math.abs(gnome.vx) > 0.6) {
                     plantFlower(gnome.x, false);
@@ -759,7 +774,6 @@ function update() {
                     const comboMult = 1 + Math.min(bounceCombo * 0.08, 0.4);
                     gnome.vy = -Math.max(18, Math.abs(gnome.vy) * 1.15) * comboMult;
                     gnome.vx = Math.max(gnome.vx * 1.15, 14) * comboMult;
-                    gnome.diveUsed = false;
                     b.bounceAnim = 1;
                     sfx.playBounce('mushroom');
                     spawnParticles(b.x, b.y - 25, '#FF595E', 16);
@@ -777,7 +791,6 @@ function update() {
                     gnome.y = b.y - b.height - gnome.radius;
                     gnome.vy = -Math.max(13, gnome.vx * 0.65);
                     gnome.vx *= 1.25;
-                    gnome.diveUsed = false;
                     b.bounceAnim = 1;
                     sfx.playBounce('log');
                     spawnParticles(b.x, b.y - 15, '#D4A373', 12);
@@ -790,7 +803,6 @@ function update() {
                     bounceCombo++;
                     gnome.vy = -15;
                     gnome.vx = Math.max(gnome.vx * 1.18, 15);
-                    gnome.diveUsed = false;
                     b.bounceAnim = 1;
                     sfx.playBounce('cloud');
                     spawnParticles(b.x, b.y, '#FFFFFF', 16);
